@@ -45,8 +45,14 @@ async function rpc(name, args) {
 export const fetchState = (code, from, to) =>
   rpc('get_state', { p_code: code, p_from: from, p_to: to })
 
-export const setAttendance = (code, personId, day, eats, meal) =>
-  rpc('set_attendance', { p_code: code, p_person: personId, p_day: day, p_eats: eats, p_meal: meal })
+// message: null = behåll meddelandet om anmälan inte ändras (töms annars), text = sätt meddelandet
+export const setAttendance = (code, personId, day, eats, message, meal) =>
+  rpc('set_attendance', {
+    p_code: code, p_person: personId, p_day: day, p_eats: eats, p_message: message, p_meal: meal,
+  })
 
-export const setMeal = (code, day, dish, cookId, comment, meal) =>
-  rpc('set_meal', { p_code: code, p_day: day, p_dish: dish, p_cook: cookId, p_comment: comment, p_meal: meal })
+export const setMeal = (code, day, { dish, cook_ids, served_at, comment }, meal) =>
+  rpc('set_meal', {
+    p_code: code, p_day: day, p_dish: dish, p_cooks: cook_ids, p_time: served_at ?? '',
+    p_comment: comment, p_meal: meal,
+  })

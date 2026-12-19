@@ -2,9 +2,8 @@
 from PIL import Image, ImageDraw
 import os
 
-GREEN = (29, 92, 73)
-PLATE = (250, 252, 249)
-BUTTER = (243, 205, 83)
+BG = (13, 14, 16)
+GOLD = (198, 163, 106)
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public')
 
 
@@ -13,18 +12,16 @@ def icon(size, maskable=False, rounded=True):
     img = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     if maskable or not rounded:
-        d.rectangle([0, 0, s, s], fill=GREEN)
+        d.rectangle([0, 0, s, s], fill=BG)
     else:
-        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.22), fill=GREEN)
+        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.22), fill=BG)
     c = s / 2
-    scale = 0.30 if maskable else 0.36  # maskable behöver säker yta i mitten
+    scale = 0.27 if maskable else 0.30  # maskable behöver säker yta i mitten
     r = s * scale
-    d.ellipse([c - r, c - r, c + r, c + r], fill=PLATE)
-    r2 = r * 0.62
-    w = max(2, int(s * 0.03))
-    d.ellipse([c - r2, c - r2, c + r2, c + r2], outline=GREEN, width=w)
-    r3 = r * 0.2
-    d.ellipse([c - r3, c - r3, c + r3, c + r3], fill=BUTTER)
+    w = max(2, int(s * 0.06))
+    d.ellipse([c - r, c - r, c + r, c + r], outline=GOLD, width=w)
+    r3 = r * 0.37
+    d.ellipse([c - r3, c - r3, c + r3, c + r3], fill=GOLD)
     return img.resize((size, size), Image.LANCZOS)
 
 

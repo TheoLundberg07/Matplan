@@ -105,22 +105,27 @@ export function useAppData({ code, centerDate, onBadCode }) {
     return map
   }, [data, pendingMeals])
 
-  const toggleAttendance = useCallback(
-    async (personId, day, eats) => {
-      if (offline) return
+  // Skickar en rad till databasen och visar den direkt (optimistiskt) tills svaret kommit.
+  // message: null = låt databasen behålla/tömma meddelandet, text = sätt meddelandet.
+  const sendAttendance = useCallback(
+    async (personId, day, eats, message, eatsChanged, failText) => {
+      if (offline) return false
       const tmp = {
         person_id: personId, day, meal_type: CONFIG.maltid, eats,
+        message: message ?? '', eats_changed: eatsChanged,
         created_at: new Date(now()).toISOString(),
       }
       setPending((p) => [...p, tmp])
       try {
-        await setAttendance(code, personId, day, eats, CONFIG.maltid)
+        await setAttendance(code, personId, day, eats, message, CONFIG.maltid)
         await refresh()
+        return true
       } catch (e) {
         if (e.kind === 'bad_code') onBadCode?.()
         else if (e.kind === 'network') { setOffline(true); setToast('Ingen anslutning. Ändringen sparades inte.') }
         else if (e.kind === 'past') setToast('Dagen har passerat och kan inte ändras.')
-        else setToast('Ändringen kunde inte sparas. Försök igen.')
+        else setToast(failText)
+        return false
       } finally {
         setPending((p) => p.filter((x) => x !== tmp))
       }
@@ -128,17 +133,33 @@ export function useAppData({ code, centerDate, onBadCode }) {
     [code, offline, refresh, now, onBadCode],
   )
 
+  // Anmäl (eats = true) eller avanmäl (eats = false). Meddelandet töms när läget ändras.
+  const toggleAttendance = useCallback(
+    (personId, day, eats) => sendAttendance(personId, day, eats, null, true, 'Ändringen kunde inte sparas. Försök igen.'),
+    [sendAttendance],
+  )
+
+  // Ändra bara meddelandet, läget (eats) lämnas som det är. Tom text tar bort meddelandet.
+  const saveMessage = useCallback(
+    (personId, day, eats, message) =>
+      sendAttendance(personId, day, eats, message.trim(), false, 'Meddelandet kunde inte sparas. Försök igen.'),
+    [sendAttendance],
+  )
+
   const saveMeal = useCallback(
-    async (day, { dish, cook_id, comment }) => {
+    async (day, { dish, cook_ids, served_at, comment }) => {
       if (offline) return false
       const key = `${day}|${CONFIG.maltid}`
-      const empty = !dish.trim() && !cook_id && !comment.trim()
+      const clean = {
+        dish: dish.trim(), cook_ids: cook_ids ?? [], served_at: served_at || null, comment: comment.trim(),
+      }
+      const empty = !clean.dish && clean.cook_ids.length === 0 && !clean.served_at && !clean.comment
       setPendingMeals((m) => ({
         ...m,
-        [key]: empty ? null : { day, meal_type: CONFIG.maltid, dish: dish.trim(), cook_id: cook_id || null, comment: comment.trim() },
+        [key]: empty ? null : { day, meal_type: CONFIG.maltid, ...clean },
       }))
       try {
-        await setMeal(code, day, dish, cook_id || null, comment, CONFIG.maltid)
+        await setMeal(code, day, clean, CONFIG.maltid)
         await refresh()
         return true
       } catch (e) {
@@ -154,5 +175,5 @@ export function useAppData({ code, centerDate, onBadCode }) {
     [code, offline, refresh, onBadCode],
   )
 
-  return { data, range, persons, changes, meals, offline, loading, toast, now, toggleAttendance, saveMeal, refresh }
+  return { data, range, persons, changes, meals, offline, loading, toast, now, toggleAttendance, saveMessage, saveMeal, refresh }
 }

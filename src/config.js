@@ -12,6 +12,9 @@ export const CONFIG = {
   // Vilken måltid appen hanterar just nu (lunch kan läggas till senare)
   maltid: 'middag',
 
+  // Snabbval för middagstid när man lägger in mat (man kan alltid välja valfri tid)
+  middagstider: ['17:30', '18:00', '18:30', '19:00'],
+
   // Hur ofta appen hämtar nya uppgifter när den är öppen (millisekunder)
   pollMs: 20000,
 }

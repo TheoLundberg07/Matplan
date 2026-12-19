@@ -7,6 +7,7 @@ import CodeScreen from './components/CodeScreen.jsx'
 import ProfilePicker from './components/ProfilePicker.jsx'
 import DayView from './components/DayView.jsx'
 import WeekView from './components/WeekView.jsx'
+import { Logo } from './components/Icons.jsx'
 
 const store = {
   get: (k) => { try { return localStorage.getItem(k) } catch { return null } },
@@ -38,7 +39,7 @@ export default function App() {
     setCodeError(true)
   }, [])
 
-  const { data, range, persons, changes, meals, offline, loading, toast, now, toggleAttendance, saveMeal } =
+  const { data, range, persons, changes, meals, offline, loading, toast, now, toggleAttendance, saveMessage, saveMeal } =
     useAppData({ code, centerDate: viewDate, onBadCode })
 
   const today = todayStr(now())
@@ -93,9 +94,9 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <span className="brand">Middag hemma{isDemo && <span className="chip">demo</span>}</span>
+        <span className="brand"><Logo size={20} />Middag hemma{isDemo && <span className="chip">demo</span>}</span>
         <button type="button" className="profile-chip" onClick={() => setPicker(true)} aria-label={`Inloggad som ${me.namn}. Byt person`}>
-          <span className="avatar small">{me.initial}</span>
+          <span className="avatar small me">{me.initial}</span>
           <span>{me.namn}</span>
         </button>
       </header>
@@ -120,7 +121,7 @@ export default function App() {
         <DayView
           date={viewDate} today={today} persons={persons} changes={changes} meals={meals}
           me={me} offline={offline} now={now}
-          onToggle={toggleAttendance} onSaveMeal={saveMeal}
+          onToggle={toggleAttendance} onSaveMessage={saveMessage} onSaveMeal={saveMeal}
           onShift={shift} onToday={() => setViewDate(today)}
           onBackToWeek={wide ? () => setMode('vecka') : null}
         />

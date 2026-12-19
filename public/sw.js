@@ -1,6 +1,6 @@
 // Enkel service worker: nätet först, sparad kopia om nätet saknas.
 // Anrop till Supabase (annan adress) rörs inte, de hanteras av appen.
-const CACHE = 'matplan-v1'
+const CACHE = 'matplan-v2'
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'favicon.svg']
 
 self.addEventListener('install', (event) => {

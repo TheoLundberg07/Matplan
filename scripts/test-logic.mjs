@@ -1,7 +1,8 @@
 // Enkla tester för datum- och sen-logiken. Kör: npm test
 import assert from 'node:assert/strict'
 import { zonedToUtcMs, addDays, weekdayIndex, startOfWeek, isoWeek, todayStr } from '../src/lib/dates.js'
-import { deadlineMs, isLate, resolveDay, personEats } from '../src/lib/status.js'
+import { deadlineMs, isLate, resolveDay, personEats, personState } from '../src/lib/status.js'
+import { joinNamn, kockarFor, kockText, tidText } from '../src/lib/text.js'
 import { Person } from '../src/lib/person.js'
 
 let n = 0
@@ -45,7 +46,9 @@ const onsFri = mk('Kim', 'boende', [true, true, false, true, true, true, true]) 
 const gast = mk('Sam', 'gast', ingen)
 const persons = [boende, onsFri, gast]
 const D = '2026-12-16' // onsdag
-const ch = (p, eats, at) => ({ person_id: p.id, day: D, meal_type: 'middag', eats, created_at: at })
+const ch = (p, eats, at) => ({ person_id: p.id, day: D, meal_type: 'middag', eats, message: '', eats_changed: true, created_at: at })
+// Rad som bara ändrar meddelandet (läget är oförändrat)
+const msg = (p, eats, text, at) => ({ person_id: p.id, day: D, meal_type: 'middag', eats, message: text, eats_changed: false, created_at: at })
 const EARLY = '2026-12-14T10:00:00Z'
 const EARLY2 = '2026-12-14T11:00:00Z'
 const LATE = '2026-12-16T09:00:00Z'
@@ -97,6 +100,68 @@ t('personEats följer senaste ändringen', () => {
 t('behörigheter styrs av typ', () => {
   assert.equal(boende.kanRedigeraMatlista, true)
   assert.equal(gast.kanRedigeraMatlista, false)
+})
+
+// ---- Meddelanden ----
+t('meddelande i tid: namnet förblir vanligt, meddelandet följer med', () => {
+  const r = resolveDay({ persons, changes: [msg(boende, true, 'Kommer hem 18:00', EARLY)], date: D })
+  assert.deepEqual(names(r), ['Ellen:äter'])
+  assert.equal(r.entries[0].message, 'Kommer hem 18:00')
+})
+t('sent meddelande gör inte namnet rött och hamnar inte i banderollen', () => {
+  const r = resolveDay({ persons, changes: [msg(boende, true, 'Kommer hem 20:00', LATE)], date: D })
+  assert.deepEqual(names(r), ['Ellen:äter'])
+  assert.equal(r.lateEvents.length, 0)
+})
+t('sen anmälan följd av meddelande: fortfarande röd, tiden är anmälans tid', () => {
+  const r = resolveDay({ persons, changes: [ch(gast, true, LATE), msg(gast, true, 'Kommer 19:00', LATE2)], date: D })
+  const sam = r.entries.find((e) => e.person.namn === 'Sam')
+  assert.equal(sam.late, true)
+  assert.equal(sam.at, LATE)
+  assert.equal(sam.message, 'Kommer 19:00')
+  assert.equal(r.lateEvents.length, 1)
+})
+t('tidig avanmälan med meddelande: syns som notering, inte i listan och inte i antalet', () => {
+  const r = resolveDay({ persons, changes: [ch(boende, false, EARLY), msg(boende, false, 'Äter borta', EARLY2)], date: D })
+  assert.deepEqual(names(r), [])
+  assert.equal(r.count, 0)
+  assert.deepEqual(r.notes.map((e) => `${e.person.namn}:${e.message}`), ['Ellen:Äter borta'])
+})
+t('sen avanmälan med meddelande: överstruken och meddelandet följer med', () => {
+  const r = resolveDay({ persons, changes: [ch(boende, false, LATE), msg(boende, false, 'Äter hos kompis', LATE2)], date: D })
+  assert.deepEqual(names(r), ['Ellen:struken:sen'])
+  assert.equal(r.entries[0].message, 'Äter hos kompis')
+  assert.equal(r.notes.length, 0)
+})
+t('gamla rader utan eats_changed räknas som ändringar (bakåtkompatibelt)', () => {
+  const gammal = { person_id: boende.id, day: D, meal_type: 'middag', eats: false, created_at: LATE }
+  assert.deepEqual(names(resolveDay({ persons, changes: [gammal], date: D })), ['Ellen:struken:sen'])
+})
+t('personState ger läge och meddelande', () => {
+  assert.deepEqual(personState({ person: boende, changes: [], date: D }), { eats: true, message: '' })
+  const rows = [ch(boende, false, EARLY), msg(boende, false, 'Äter borta', EARLY2)]
+  assert.deepEqual(personState({ person: boende, changes: rows, date: D }), { eats: false, message: 'Äter borta' })
+})
+
+// ---- Kockar och tid ----
+t('joinNamn', () => {
+  assert.equal(joinNamn([]), '')
+  assert.equal(joinNamn(['Anna']), 'Anna')
+  assert.equal(joinNamn(['Anna', 'Jonas']), 'Anna och Jonas')
+  assert.equal(joinNamn(['Anna', 'Jonas', 'Ellen']), 'Anna, Jonas och Ellen')
+})
+t('flera kockar: ordning följer personlistan, okända id:n hoppas över', () => {
+  const meal = { cook_ids: ['Kim', 'Ellen', 'finns-inte'] }
+  assert.deepEqual(kockarFor(meal, persons).map((p) => p.namn), ['Ellen', 'Kim'])
+  assert.equal(kockText(meal, persons), 'Lagas av Ellen och Kim')
+  assert.equal(kockText({}, persons), '')
+  assert.equal(kockText({ cook_id: 'Ellen' }, persons), '') // gammalt format ger ingen krasch
+})
+t('tidText accepterar bara HH:MM', () => {
+  assert.equal(tidText('18:00'), '18:00')
+  assert.equal(tidText(''), '')
+  assert.equal(tidText(null), '')
+  assert.equal(tidText('18'), '')
 })
 
 console.log(`\n${n} tester klara`)
