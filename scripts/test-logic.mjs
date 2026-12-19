@@ -4,6 +4,11 @@ import { zonedToUtcMs, addDays, weekdayIndex, startOfWeek, isoWeek, todayStr } f
 import { deadlineMs, isLate, resolveDay, personEats, personState } from '../src/lib/status.js'
 import { joinNamn, kockarFor, kockText, tidText } from '../src/lib/text.js'
 import { Person } from '../src/lib/person.js'
+import { CONFIG } from '../src/config.js'
+
+// Testerna ska ge samma resultat oavsett vilken deadline du valt i config.js,
+// så de kör alltid med 23:59 dagen innan.
+CONFIG.deadline = { dagarFore: 1, tid: '23:59' }
 
 let n = 0
 const t = (name, fn) => { fn(); n++; console.log('ok  ', name) }
